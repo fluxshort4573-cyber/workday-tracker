@@ -1,6 +1,109 @@
 {
-  "workdays": {},
-  "finance": [],
-  "certs": [],
-  "settings": {}
+  "version": 2,
+  "exportedAt": "2026-06-10T17:38:18.004Z",
+  "user": {
+    "name": "Atilla Yener",
+    "email": "atilla.yener30@gmail.com"
+  },
+  "settings": {
+    "monthlySalary": 20646,
+    "workDaysPerMonth": 31,
+    "monthlyBudget": 0,
+    "paydayDay": 1,
+    "phone": "(534) 969 61 98",
+    "theme": "dark",
+    "notifications": {
+      "workdayReminder": true,
+      "salaryAlert": true,
+      "reminderTime": "19:30"
+    }
+  },
+  "workdays": {
+    "2026-06-03": {
+      "status": "worked",
+      "reason": "sick",
+      "note": ""
+    },
+    "2026-06-04": {
+      "status": "worked",
+      "reason": "sick",
+      "note": ""
+    },
+    "2026-06-05": {
+      "status": "missed",
+      "reason": "sick",
+      "note": "",
+      "updatedAt": 1781110325930
+    },
+    "2026-06-06": {
+      "status": "worked",
+      "reason": "sick",
+      "note": ""
+    },
+    "2026-06-07": {
+      "status": "worked",
+      "reason": "sick",
+      "note": ""
+    },
+    "2026-06-08": {
+      "status": "missed",
+      "reason": "other",
+      "note": "Okul",
+      "updatedAt": 1781110148954
+    },
+    "2026-06-09": {
+      "status": "missed",
+      "reason": "other",
+      "note": "Okul",
+      "updatedAt": 1781110157178
+    },
+    "2026-06-10": {
+      "status": "missed",
+      "reason": "",
+      "note": "",
+      "updatedAt": 1781110862362
+    },
+    "2026-06-01": {
+      "status": "worked",
+      "reason": "sick",
+      "note": "",
+      "updatedAt": 1781110306194
+    },
+    "2026-06-02": {
+      "status": "worked",
+      "reason": "sick",
+      "note": "",
+      "updatedAt": 1781110307490
+    }
+  },
+  "finance": [
+    {
+      "type": "saving",
+      "amount": 4500,
+      "category": "banka",
+      "date": "2026-06-10",
+      "description": "",
+      "id": 1781110417834
+    },
+    {
+      "type": "expense",
+      "amount": 9000,
+      "category": "Dalış Malzemeleri",
+      "date": "2026-05-23",
+      "description": "Maske, WetSuit, Rashguard, BCD Aksesuarları Alındı.",
+      "id": 1781109806866
+    }
+  ],
+  "certs": [
+    {
+      "name": "DSD",
+      "organization": "PADI",
+      "obtainedDate": "2026-05-21",
+      "expiryDate": "2027-05-21",
+      "notes": "Discover Scuba Diving",
+      "completed": true,
+      "id": 1781109604322
+    }
+  ],
+  "notes": ""
 }
