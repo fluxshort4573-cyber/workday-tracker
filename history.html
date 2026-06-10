@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geçmiş Takibi – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header">
+      <h1>Geçmiş Takibi</h1>
+      <p>Geçmiş çalışma ve kaçırma günlerinizin listesi</p>
+    </div>
+
+    <div class="card" style="margin-bottom:24px">
+      <h3 class="section-title">Hatırlatma Notları <small style="font-weight:400;color:var(--muted)">(otomatik kaydedilir)</small></h3>
+      <textarea id="notes" rows="3" placeholder="Kişisel hatırlatmalarınızı buraya yazın..."></textarea>
+    </div>
+
+    <input type="text" class="search-box" id="search" placeholder="🔍 Tarih, not veya durum ara..." oninput="renderTable()">
+
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap" id="filters"></div>
+
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>Tarih</th><th>Durum</th><th>Neden</th><th>Not</th><th class="no-print"></th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <p id="countLabel" style="margin-top:10px;font-size:12px;color:var(--muted)"></p>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('history.html');
+
+    let filter = 'all';
+    document.getElementById('notes').value = DB.get(KEYS.notes, '');
+    document.getElementById('notes').addEventListener('input', debounce(() => {
+      DB.set(KEYS.notes, document.getElementById('notes').value);
+    }, 500));
+
+    function setFilter(f) { filter = f; renderFilters(); renderTable(); }
+
+    function renderFilters() {
+      const opts = [['all','Tümü'],['worked','Çalışılan'],['missed','Kaçırılan'],['holiday','Tatil']];
+      document.getElementById('filters').innerHTML = opts.map(([v,l]) =>
+        `<button class="btn btn-sm ${filter===v?'btn-primary':'btn-outline'}" onclick="setFilter('${v}')">${l}</button>`
+      ).join('');
+    }
+
+    function renderTable() {
+      const q = document.getElementById('search').value.toLowerCase();
+      let rows = Object.entries(getWorkdays()).map(([date, val]) => ({ date, ...val }));
+      rows.sort((a,b) => b.date.localeCompare(a.date));
+      if (filter !== 'all') rows = rows.filter(r => r.status === filter);
+      if (q) rows = rows.filter(r =>
+        r.date.includes(q) ||
+        (r.note || '').toLowerCase().includes(q) ||
+        (STATUS[r.status] || '').toLowerCase().includes(q)
+      );
+
+      document.getElementById('countLabel').textContent = `${rows.length} kayıt gösteriliyor`;
+
+      document.getElementById('tbody').innerHTML = rows.length === 0
+        ? `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">📭</div>Kayıt bulunamadı</div></td></tr>`
+        : rows.map(r => `<tr>
+          <td>${formatDate(r.date)}</td>
+          <td><span class="badge badge-${r.status}">${STATUS[r.status]}</span></td>
+          <td>${r.reason ? REASONS[r.reason] : '-'}</td>
+          <td>${r.note || '-'}</td>
+          <td class="no-print"><button class="btn btn-danger btn-sm" onclick="delDay('${r.date}')">Sil</button></td>
+        </tr>`).join('');
+    }
+
+    function delDay(date) {
+      confirmDelete('Bu kaydı silmek istiyor musunuz?', () => {
+        deleteWorkday(date);
+        toast('Silindi', 'ok');
+        renderTable();
+      });
+    }
+
+    renderFilters();
+    renderTable();
+  </script>
+</body>
+</html>

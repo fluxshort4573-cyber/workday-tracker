@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WorkDay Tracker – Giriş</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="landing-page">
+    <div class="landing-box">
+      <div class="landing-hero">
+        <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#007BFF"/><circle cx="26" cy="28" r="3" fill="#fff"/><circle cx="38" cy="28" r="3" fill="#fff"/><path d="M20 38c0-6.6 5.4-12 12-12s12 5.4 12 12" stroke="#fff" stroke-width="3" fill="none"/><path d="M32 8v6M32 50v6" stroke="#FFA500" stroke-width="2.5"/></svg>
+        <h1>WorkDay Tracker</h1>
+        <p>Çalışma günlerinizi, maaşınızı, harcamalarınızı ve dalış sertifikalarınızı tek yerden yönetin.</p>
+        <div class="feature-grid">
+          <div>📅 Akıllı takvim & seri takibi</div>
+          <div>💰 Maaş & bütçe hesaplama</div>
+          <div>🤿 Sertifika süresi uyarıları</div>
+          <div>💾 Yedekleme & CSV dışa aktarma</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button type="button" id="tabLogin" class="active" onclick="showTab('login')">Giriş Yap</button>
+          <button type="button" id="tabRegister" onclick="showTab('register')">Kayıt Ol</button>
+        </div>
+        <div id="alertBox"></div>
+        <form id="authForm" onsubmit="handleAuth(event)">
+          <div class="form-group" id="nameGroup" style="display:none">
+            <label>Ad Soyad</label>
+            <input type="text" id="name" placeholder="Adınız Soyadınız">
+          </div>
+          <div class="form-group">
+            <label>E-posta</label>
+            <input type="email" id="email" required placeholder="ornek@email.com">
+          </div>
+          <div class="form-group">
+            <label>Şifre</label>
+            <input type="password" id="password" required minlength="4" placeholder="En az 4 karakter">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Devam Et</button>
+        </form>
+        <div style="margin-top:16px;text-align:center">
+          <button type="button" class="btn btn-outline btn-block" onclick="loginDemo()">🚀 Demo ile Dene (Kayıt Gerekmez)</button>
+        </div>
+        <p style="margin-top:14px;font-size:12px;color:var(--muted);text-align:center">Veriler tarayıcınızda saklanır · İnternet gerekmez</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    if (getUser()) location.href = 'dashboard.html';
+    applyTheme(getSettings().theme);
+
+    let mode = 'login';
+    function showTab(m) {
+      mode = m;
+      document.getElementById('tabLogin').classList.toggle('active', m === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', m === 'register');
+      document.getElementById('nameGroup').style.display = m === 'register' ? 'block' : 'none';
+      document.getElementById('alertBox').innerHTML = '';
+    }
+
+    function handleAuth(e) {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim().toLowerCase();
+      const password = document.getElementById('password').value;
+      const name = document.getElementById('name').value.trim();
+      const users = DB.get(KEYS.users, {});
+
+      if (mode === 'register') {
+        if (!name) return showAlert('Ad soyad gerekli', true);
+        if (users[email]) return showAlert('Bu e-posta zaten kayıtlı', true);
+        users[email] = { name, email, password };
+        DB.set(KEYS.users, users);
+        setUser({ name, email });
+        toast('Hoş geldiniz!', 'ok');
+        location.href = 'dashboard.html';
+      } else {
+        const u = users[email];
+        if (!u || u.password !== password) return showAlert('Geçersiz e-posta veya şifre', true);
+        setUser({ name: u.name, email: u.email });
+        location.href = 'dashboard.html';
+      }
+    }
+
+    function showAlert(msg, err) {
+      document.getElementById('alertBox').innerHTML = `<div class="alert ${err ? 'alert-err' : 'alert-ok'}">${msg}</div>`;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maaş Hesaplama – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header">
+      <h1>Maaş Hesaplama</h1>
+      <p>Toplam maaş ve çalışılan gün sayısına göre kazancınızı hesaplayın</p>
+    </div>
+
+    <div class="insights" id="payInsight"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3 class="section-title">Maaş Bilgileri</h3>
+        <div class="form-group">
+          <label>Aylık Toplam Maaş (₺)</label>
+          <input type="number" id="salary" min="0" oninput="calc()">
+        </div>
+        <div class="form-group">
+          <label>Aylık Çalışma Günü Sayısı</label>
+          <input type="number" id="workDays" min="1" value="22" oninput="calc()">
+        </div>
+        <button class="btn btn-primary" onclick="saveSalary()">Ayarları Kaydet</button>
+      </div>
+      <div class="card">
+        <h3 class="section-title">Hesaplama Sonuçları</h3>
+        <div id="results"></div>
+        <div id="progressArea" style="margin-top:16px"></div>
+      </div>
+    </div>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('salary.html');
+
+    const s = getSettings();
+    document.getElementById('salary').value = s.monthlySalary || 0;
+    document.getElementById('workDays').value = s.workDaysPerMonth || 22;
+
+    function calc() {
+      const salary = Number(document.getElementById('salary').value) || 0;
+      const workDaysPerMonth = Number(document.getElementById('workDays').value) || 22;
+      const now = new Date();
+      const worked = countWorkedInMonth(now.getFullYear(), now.getMonth());
+      const daily = workDaysPerMonth > 0 ? salary / workDaysPerMonth : 0;
+      const earned = daily * worked;
+      const remaining = Math.max(0, workDaysPerMonth - worked);
+      const projected = daily * workDaysPerMonth;
+      const potential = daily * remaining;
+      const rate = Math.min(100, Math.round((worked / workDaysPerMonth) * 100));
+
+      document.getElementById('results').innerHTML = `
+        <div class="salary-row"><span>Günlük Maaş</span><strong>${formatMoney(daily)}</strong></div>
+        <div class="salary-row"><span>Bu Ay Çalışılan Gün</span><strong>${worked}</strong></div>
+        <div class="salary-row highlight"><span>Kazanılan Maaş</span><strong style="color:var(--accent);font-size:18px">${formatMoney(earned)}</strong></div>
+        <div class="salary-row"><span>Kalan ${remaining} Gün Potansiyeli</span><strong>${formatMoney(potential)}</strong></div>
+        <div class="salary-row"><span>Tahmini Aylık Toplam</span><strong>${formatMoney(projected)}</strong></div>
+        <div class="salary-row"><span>Maaş Gününe Kalan</span><strong>${daysUntilPayday()} gün</strong></div>`;
+
+      document.getElementById('progressArea').innerHTML =
+        renderProgressBar(rate, `Aylık hedef ilerlemesi (${worked}/${workDaysPerMonth})`, 'var(--primary)');
+
+      document.getElementById('payInsight').innerHTML = earned < projected * 0.5
+        ? `<div class="insight insight-warn"><span class="insight-icon">💡</span><span>Henüz ayın yarısına ulaşmadınız. ${remaining} gün daha çalışma fırsatınız var.</span></div>`
+        : `<div class="insight insight-ok"><span class="insight-icon">✅</span><span>İyi gidiyorsunuz! Tahmini kazancınız ${formatMoney(earned + potential)} olabilir.</span></div>`;
+    }
+
+    function saveSalary() {
+      saveSettings({
+        ...getSettings(),
+        monthlySalary: Number(document.getElementById('salary').value) || 0,
+        workDaysPerMonth: Number(document.getElementById('workDays').value) || 22
+      });
+      toast('Maaş ayarları kaydedildi!', 'ok');
+    }
+
+    calc();
+  </script>
+</body>
+</html>

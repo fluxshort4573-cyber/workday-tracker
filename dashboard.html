@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ana Sayfa – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header">
+      <h1>Ana Sayfa</h1>
+      <p id="dateLine"></p>
+    </div>
+
+    <div class="insights" id="insights"></div>
+
+    <div class="quick-bar no-print">
+      <button class="quick-btn success" onclick="markToday('worked');setTimeout(()=>location.reload(),400)">✅ Bugün Çalıştım</button>
+      <button class="quick-btn" onclick="markToday('missed');setTimeout(()=>location.reload(),400)">❌ Bugün Kaçırdım</button>
+      <button class="quick-btn" onclick="markToday('holiday');setTimeout(()=>location.reload(),400)">🏖️ Tatil</button>
+      <a href="workdays.html" class="quick-btn primary">📅 Takvim</a>
+      <a href="finance.html" class="quick-btn">💳 Harcama Ekle</a>
+    </div>
+
+    <div class="mini-stats" id="miniStats"></div>
+
+    <div class="card" style="margin-bottom:20px" id="goalCard"></div>
+
+    <div class="grid-4" id="stats"></div>
+    <div class="grid-2" style="margin-top:16px" id="stats2"></div>
+
+    <div class="card" style="margin:24px 0">
+      <h3 class="section-title">Aylık Performans</h3>
+      <div class="bar-chart" id="chart"></div>
+      <div style="display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--muted);flex-wrap:wrap">
+        <span>■ Mavi: Çalışılan gün</span>
+        <span>■ Kırmızı: Harcama</span>
+        <span>■ Turuncu: Birikim</span>
+      </div>
+    </div>
+
+    <div class="grid-3 no-print">
+      <a href="salary.html" class="tool-card"><div class="tool-icon">💰</div>Maaş Hesapla</a>
+      <a href="reports.html" class="tool-card"><div class="tool-icon">📊</div>Rapor Al</a>
+      <a href="settings.html" class="tool-card"><div class="tool-icon">💾</div>Yedekle</a>
+    </div>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('dashboard.html');
+
+    const now = new Date();
+    document.getElementById('dateLine').textContent =
+      now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+    renderInsights('insights');
+
+    const settings = getSettings();
+    const worked = countWorkedInMonth(now.getFullYear(), now.getMonth());
+    const missed = countInMonth(now.getFullYear(), now.getMonth(), 'missed');
+    const rate = getAttendanceRate(now.getFullYear(), now.getMonth());
+    const streak = getWorkStreak();
+    const fin = getMonthFinance(now.getFullYear(), now.getMonth());
+    const daily = settings.workDaysPerMonth > 0 ? settings.monthlySalary / settings.workDaysPerMonth : 0;
+    const todayStatus = getWorkdays()[todayKey()];
+
+    document.getElementById('miniStats').innerHTML = `
+      <div class="mini-stat"><strong>${streak}</strong><span>Gün Serisi 🔥</span></div>
+      <div class="mini-stat"><strong>%${rate}</strong><span>Katılım Oranı</span></div>
+      <div class="mini-stat"><strong>${daysUntilPayday()}</strong><span>Maaşa Kalan Gün</span></div>
+      <div class="mini-stat"><strong>${todayStatus ? STATUS[todayStatus.status] : '—'}</strong><span>Bugün</span></div>`;
+
+    document.getElementById('goalCard').innerHTML =
+      renderProgressBar(rate, `Aylık hedef: ${worked} / ${settings.workDaysPerMonth || 22} gün`, 'var(--primary)') +
+      (settings.monthlyBudget > 0
+        ? renderProgressBar(
+            Math.round((fin.expenses / settings.monthlyBudget) * 100),
+            `Bütçe: ${formatMoney(fin.expenses)} / ${formatMoney(settings.monthlyBudget)}`,
+            fin.expenses > settings.monthlyBudget ? 'var(--danger)' : 'var(--accent)'
+          )
+        : '');
+
+    document.getElementById('stats').innerHTML = `
+      <div class="card stat-card"><div class="stat-value">${worked}</div><div class="stat-label">Çalışma Günleri</div></div>
+      <div class="card stat-card"><div class="stat-value">${missed}</div><div class="stat-label">Kaçırılan Günler</div></div>
+      <div class="card stat-card orange"><div class="stat-value">${formatMoney(daily * worked)}</div><div class="stat-label">Kazanılan Maaş</div></div>
+      <div class="card stat-card"><div class="stat-value">${formatMoney(daily)}</div><div class="stat-label">Günlük Maaş</div></div>`;
+
+    document.getElementById('stats2').innerHTML = `
+      <div class="card stat-card"><div class="stat-value">${formatMoney(fin.expenses)}</div><div class="stat-label">Bu Ay Harcama</div></div>
+      <div class="card stat-card orange"><div class="stat-value">${formatMoney(fin.net)}</div><div class="stat-label">Net Birikim (B−H)</div></div>`;
+
+    renderBarChart('chart', getMonthlyStats());
+  </script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Birikim & Harcama – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header">
+      <h1>Birikim & Harcama Takibi</h1>
+      <p>Birikim ve harcama bilgilerinizi kaydedin, bütçenizi takip edin</p>
+    </div>
+
+    <div id="budgetAlert"></div>
+
+    <div class="grid-2" style="margin-bottom:24px">
+      <div class="card stat-card"><div class="stat-value" style="color:var(--danger)" id="totalExp">₺0</div><div class="stat-label">Toplam Harcama</div></div>
+      <div class="card stat-card orange"><div class="stat-value" id="totalSave">₺0</div><div class="stat-label">Toplam Birikim</div></div>
+    </div>
+
+    <div class="card" id="budgetBar" style="margin-bottom:24px;display:none"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3 class="section-title">Yeni Kayıt</h3>
+        <form onsubmit="addItem(event)">
+          <div class="form-group">
+            <label>Tür</label>
+            <select id="type">
+              <option value="expense">Harcama</option>
+              <option value="saving">Birikim</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tutar (₺)</label>
+            <input type="number" id="amount" required min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Kategori</label>
+            <select id="category">
+              <option value="yemek">🍽️ Yemek</option>
+              <option value="ulaşım">🚌 Ulaşım</option>
+              <option value="fatura">📄 Fatura</option>
+              <option value="eğlence">🎬 Eğlence</option>
+              <option value="sağlık">🏥 Sağlık</option>
+              <option value="banka">🏦 Banka/Birikim</option>
+              <option value="diğer">📦 Diğer</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Tarih</label><input type="date" id="fdate" required></div>
+          <div class="form-group"><label>Açıklama</label><input type="text" id="desc" placeholder="İsteğe bağlı"></div>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
+        </form>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <h3 class="section-title">Aylık Karşılaştırma</h3>
+          <div class="bar-chart" id="chart"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;gap:8px;margin-bottom:14px" id="tabs"></div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Tarih</th><th>Tür</th><th>Tutar</th><th class="no-print"></th></tr></thead><tbody id="tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('finance.html');
+    document.getElementById('fdate').value = todayKey();
+    let tab = 'all';
+
+    function refresh() {
+      const now = new Date();
+      const monthFin = getMonthFinance(now.getFullYear(), now.getMonth());
+      const items = getFinance();
+      let exp = 0, save = 0;
+      items.forEach(i => { if (i.type === 'expense') exp += i.amount; else save += i.amount; });
+      document.getElementById('totalExp').textContent = formatMoney(exp);
+      document.getElementById('totalSave').textContent = formatMoney(save);
+
+      const budget = getSettings().monthlyBudget;
+      if (budget > 0) {
+        const pct = Math.round((monthFin.expenses / budget) * 100);
+        document.getElementById('budgetBar').style.display = 'block';
+        document.getElementById('budgetBar').innerHTML =
+          `<h3 class="section-title">Bu Ay Bütçe Durumu</h3>` +
+          renderProgressBar(pct, `${formatMoney(monthFin.expenses)} / ${formatMoney(budget)}`, pct > 100 ? 'var(--danger)' : 'var(--accent)');
+
+        if (monthFin.expenses > budget) {
+          document.getElementById('budgetAlert').innerHTML =
+            `<div class="insight insight-err"><span class="insight-icon">🚨</span><span>Bütçeyi ${formatMoney(monthFin.expenses - budget)} aştınız!</span></div>`;
+        } else if (pct >= 80) {
+          document.getElementById('budgetAlert').innerHTML =
+            `<div class="insight insight-warn"><span class="insight-icon">⚠️</span><span>Bütçenin %${pct}'ini kullandınız. Kalan: ${formatMoney(budget - monthFin.expenses)}</span></div>`;
+        } else {
+          document.getElementById('budgetAlert').innerHTML = '';
+        }
+      }
+
+      renderBarChart('chart', getMonthlyStats());
+      const filtered = tab === 'all' ? items : items.filter(i => i.type === tab);
+      document.getElementById('tbody').innerHTML = filtered.slice(0,20).map(i => `<tr>
+        <td>${formatDate(i.date)}</td>
+        <td>${i.type === 'expense' ? '🔴 Harcama' : '🟢 Birikim'} ${i.category ? '('+i.category+')' : ''}</td>
+        <td>${formatMoney(i.amount)}</td>
+        <td class="no-print"><button class="btn btn-danger btn-sm" onclick="delItem(${i.id})">Sil</button></td>
+      </tr>`).join('') || '<tr><td colspan="4"><div class="empty-state">Kayıt yok</div></td></tr>';
+    }
+
+    function setTab(t) {
+      tab = t;
+      document.getElementById('tabs').innerHTML = [
+        ['all','Tümü'],['expense','Harcama'],['saving','Birikim']
+      ].map(([v,l]) => `<button class="btn btn-sm ${tab===v?'btn-primary':'btn-outline'}" onclick="setTab('${v}')">${l}</button>`).join('');
+      refresh();
+    }
+
+    function addItem(e) {
+      e.preventDefault();
+      addFinance({
+        type: document.getElementById('type').value,
+        amount: Number(document.getElementById('amount').value),
+        category: document.getElementById('category').value,
+        date: document.getElementById('fdate').value,
+        description: document.getElementById('desc').value
+      });
+      document.getElementById('amount').value = '';
+      document.getElementById('desc').value = '';
+      toast('Kayıt eklendi!', 'ok');
+      refresh();
+    }
+
+    function delItem(id) {
+      confirmDelete('Bu kaydı silmek istiyor musunuz?', () => {
+        deleteFinance(id);
+        toast('Silindi', 'ok');
+        refresh();
+      });
+    }
+
+    setTab('all');
+  </script>
+</body>
+</html>

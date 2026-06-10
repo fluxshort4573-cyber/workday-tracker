@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sertifika Takibi – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1>Dalış Sertifikası Takibi</h1>
+        <p>Aldığınız dalış sertifikalarını yönetin</p>
+      </div>
+      <button class="btn btn-accent" onclick="toggleForm()">+ Sertifika Ekle</button>
+    </div>
+
+    <div id="expiryAlerts"></div>
+
+    <div class="card" id="addForm" style="display:none;margin-bottom:24px">
+      <h3 class="section-title">Yeni Sertifika</h3>
+      <form onsubmit="saveCert(event)">
+        <div class="grid-2">
+          <div class="form-group"><label>Sertifika Adı</label><input type="text" id="cname" required placeholder="Open Water Diver"></div>
+          <div class="form-group"><label>Kuruluş</label><input type="text" id="org" placeholder="PADI, SSI, CMAS"></div>
+          <div class="form-group"><label>Alınma Tarihi</label><input type="date" id="cdate" required></div>
+          <div class="form-group"><label>Geçerlilik Tarihi</label><input type="date" id="edate"></div>
+        </div>
+        <div class="form-group"><label>Notlar</label><textarea id="cnotes" rows="2"></textarea></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer">
+          <input type="checkbox" id="cdone"> Tamamlandı olarak işaretle
+        </label>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <button type="button" class="btn btn-outline" style="margin-left:8px" onclick="toggleForm()">İptal</button>
+      </form>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <h3 class="section-title">Sertifika Listesi</h3>
+        <div id="list"></div>
+      </div>
+      <div>
+        <h3 class="section-title">Sertifika Detayı</h3>
+        <div class="card" id="detail"><div class="empty-state"><div class="empty-icon">🤿</div>Detay için sertifika seçin</div></div>
+      </div>
+    </div>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('certificates.html');
+    let selectedId = null;
+
+    function showExpiryAlerts() {
+      const expiring = getExpiringCerts(60);
+      const expired = getCerts().filter(c => c.expiryDate && new Date(c.expiryDate) < new Date());
+      let html = '';
+      expired.forEach(c => html += `<div class="insight insight-err"><span class="insight-icon">⛔</span><span>"${c.name}" süresi dolmuş (${formatDate(c.expiryDate)})</span></div>`);
+      expiring.filter(c => new Date(c.expiryDate) >= new Date()).forEach(c => {
+        const days = Math.ceil((new Date(c.expiryDate) - new Date()) / 86400000);
+        html += `<div class="insight insight-warn"><span class="insight-icon">⏰</span><span>"${c.name}" ${days} gün içinde sona eriyor</span></div>`;
+      });
+      document.getElementById('expiryAlerts').innerHTML = html;
+    }
+
+    function toggleForm() {
+      const f = document.getElementById('addForm');
+      f.style.display = f.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function saveCert(e) {
+      e.preventDefault();
+      addCert({
+        name: document.getElementById('cname').value,
+        organization: document.getElementById('org').value,
+        obtainedDate: document.getElementById('cdate').value,
+        expiryDate: document.getElementById('edate').value,
+        notes: document.getElementById('cnotes').value,
+        completed: document.getElementById('cdone').checked
+      });
+      toast('Sertifika eklendi!', 'ok');
+      toggleForm();
+      e.target.reset();
+      renderList();
+      showExpiryAlerts();
+    }
+
+    function renderList() {
+      const certs = getCerts();
+      document.getElementById('list').innerHTML = certs.length === 0
+        ? '<div class="card empty-state"><div class="empty-icon">📋</div>Henüz sertifika yok</div>'
+        : certs.map(c => {
+          const expired = c.expiryDate && new Date(c.expiryDate) < new Date();
+          return `<div class="card cert-item ${selectedId===c.id?'selected':''}" onclick="showDetail(${c.id})">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div><strong>${c.name}</strong>
+                <div style="color:var(--muted);font-size:13px;margin-top:4px">${formatDate(c.obtainedDate)}${c.organization?' · '+c.organization:''}</div>
+              </div>
+              <span class="badge ${expired?'badge-missed':c.completed?'badge-done':'badge-pending'}">${expired?'Süresi Dolmuş':c.completed?'Tamamlandı':'Devam Ediyor'}</span>
+            </div>
+          </div>`;
+        }).join('');
+    }
+
+    function showDetail(id) {
+      selectedId = id;
+      const c = getCerts().find(x => x.id === id);
+      if (!c) return;
+      renderList();
+      const expired = c.expiryDate && new Date(c.expiryDate) < new Date();
+      document.getElementById('detail').innerHTML = `
+        <h2 style="color:var(--primary);margin-bottom:8px">${c.name}</h2>
+        <p style="color:var(--muted);margin-bottom:16px">${c.name} – ${formatDate(c.obtainedDate)}</p>
+        <div class="detail-row"><span>Kuruluş</span><strong>${c.organization||'-'}</strong></div>
+        <div class="detail-row"><span>Alınma</span><strong>${formatDate(c.obtainedDate)}</strong></div>
+        <div class="detail-row"><span>Geçerlilik</span><strong style="color:${expired?'var(--danger)':'inherit'}">${c.expiryDate?formatDate(c.expiryDate):'Süresiz'}${expired?' (Dolmuş)':''}</strong></div>
+        <div class="detail-row"><span>Durum</span><strong>${c.completed?'Tamamlandı':'Devam Ediyor'}</strong></div>
+        ${c.notes?`<div class="detail-row"><span>Notlar</span><strong>${c.notes}</strong></div>`:''}
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="toggleDone(${c.id})">${c.completed?'Tamamlanmadı':'Tamamlandı'}</button>
+          <button class="btn btn-danger" onclick="removeCert(${c.id})">Sil</button>
+        </div>`;
+    }
+
+    function toggleDone(id) {
+      const c = getCerts().find(x => x.id === id);
+      updateCert(id, { completed: !c.completed });
+      toast('Güncellendi', 'ok');
+      showDetail(id);
+      showExpiryAlerts();
+    }
+
+    function removeCert(id) {
+      confirmDelete('Sertifikayı silmek istiyor musunuz?', () => {
+        deleteCert(id);
+        selectedId = null;
+        document.getElementById('detail').innerHTML = '<div class="empty-state"><div class="empty-icon">🤿</div>Detay için sertifika seçin</div>';
+        toast('Silindi', 'ok');
+        renderList();
+        showExpiryAlerts();
+      });
+    }
+
+    renderList();
+    showExpiryAlerts();
+  </script>
+</body>
+</html>

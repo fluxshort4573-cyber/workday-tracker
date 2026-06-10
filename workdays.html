@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Çalıştığım Günler – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header">
+      <h1>Çalıştığım Günler</h1>
+      <p>Takvim üzerinden çalışma günlerinizi kaydedin</p>
+    </div>
+
+    <div class="quick-bar no-print">
+      <button class="quick-btn success" onclick="quickToday('worked')">✅ Bugün: Çalıştım</button>
+      <button class="quick-btn" onclick="quickToday('missed')">❌ Bugün: Kaçırdım</button>
+      <button class="quick-btn" onclick="quickToday('holiday')">🏖️ Bugün: Tatil</button>
+      <button class="quick-btn primary" onclick="markWeekWorked();renderCal()">📆 Bu Haftayı İşaretle</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="calendar" id="calendar"></div>
+      <div class="card">
+        <h3 id="selectedLabel" style="margin-bottom:16px">Bir gün seçin</h3>
+        <div id="formArea" style="display:none">
+          <form onsubmit="saveDay(event)">
+            <div class="form-group">
+              <label>Durum</label>
+              <select id="status" onchange="toggleReason()">
+                <option value="worked">Çalışıldı</option>
+                <option value="missed">Kaçırıldı</option>
+                <option value="holiday">Tatil</option>
+              </select>
+            </div>
+            <div class="form-group" id="reasonGroup" style="display:none">
+              <label>Kaçırma Nedeni</label>
+              <select id="reason">
+                <option value="sick">Hastalık</option>
+                <option value="vacation">İzin</option>
+                <option value="personal">Kişisel</option>
+                <option value="other">Diğer</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Not</label>
+              <textarea id="note" rows="3" placeholder="İsteğe bağlı not..."></textarea>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="submit" class="btn btn-primary">Kaydet</button>
+              <button type="button" class="btn btn-danger btn-sm" id="delBtn" style="display:none" onclick="delSelected()">Sil</button>
+            </div>
+          </form>
+        </div>
+        <div class="card" style="margin-top:16px;padding:16px;background:var(--secondary)" id="monthSummary"></div>
+      </div>
+    </div>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('workdays.html');
+
+    let viewYear, viewMonth, selectedDate = null;
+    const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+    const DAYS = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+
+    function init() {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+      renderCal();
+      updateSummary();
+    }
+
+    function quickToday(status) {
+      saveWorkday(todayKey(), { status, reason: '', note: '' });
+      toast('Bugün kaydedildi!', 'ok');
+      renderCal();
+      updateSummary();
+    }
+
+    function renderCal() {
+      const days = getWorkdays();
+      const last = new Date(viewYear, viewMonth + 1, 0);
+      const offset = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+      let html = `<div class="cal-head">
+        <button type="button" onclick="changeMonth(-1)">‹</button>
+        <span>${MONTHS[viewMonth]} ${viewYear}</span>
+        <button type="button" onclick="changeMonth(1)">›</button>
+      </div><div class="cal-grid">`;
+      DAYS.forEach(d => html += `<div class="cal-name">${d}</div>`);
+      for (let i = 0; i < offset; i++) html += `<div></div>`;
+      for (let d = 1; d <= last.getDate(); d++) {
+        const key = `${viewYear}-${String(viewMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const entry = days[key];
+        const cls = [entry?.status, selectedDate === key ? 'selected' : '', key === todayKey() ? 'today' : ''].filter(Boolean).join(' ');
+        html += `<button type="button" class="cal-day ${cls}" onclick="selectDay('${key}')">${d}</button>`;
+      }
+      html += `</div><div class="cal-legend"><span>🟢 Çalışıldı</span><span>🔴 Kaçırıldı</span><span>🟠 Tatil</span></div>`;
+      document.getElementById('calendar').innerHTML = html;
+    }
+
+    function updateSummary() {
+      const w = countWorkedInMonth(viewYear, viewMonth);
+      const m = countInMonth(viewYear, viewMonth, 'missed');
+      const h = countInMonth(viewYear, viewMonth, 'holiday');
+      const target = getSettings().workDaysPerMonth || 22;
+      document.getElementById('monthSummary').innerHTML = `
+        <strong>${MONTHS[viewMonth]} Özeti</strong><br>
+        ✅ ${w} çalışıldı · ❌ ${m} kaçırıldı · 🏖️ ${h} tatil<br>
+        <small style="color:var(--muted)">Hedef: ${target} gün · Oran: %${Math.min(100, Math.round(w/target*100))}</small>`;
+    }
+
+    function changeMonth(dir) {
+      viewMonth += dir;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      renderCal();
+      updateSummary();
+    }
+
+    function selectDay(key) {
+      selectedDate = key;
+      const entry = getWorkdays()[key];
+      document.getElementById('selectedLabel').textContent = formatDate(key);
+      document.getElementById('formArea').style.display = 'block';
+      document.getElementById('status').value = entry?.status || 'worked';
+      document.getElementById('reason').value = entry?.reason || 'sick';
+      document.getElementById('note').value = entry?.note || '';
+      document.getElementById('delBtn').style.display = entry ? 'inline-flex' : 'none';
+      toggleReason();
+      renderCal();
+    }
+
+    function toggleReason() {
+      document.getElementById('reasonGroup').style.display =
+        document.getElementById('status').value === 'missed' ? 'block' : 'none';
+    }
+
+    function saveDay(e) {
+      e.preventDefault();
+      saveWorkday(selectedDate, {
+        status: document.getElementById('status').value,
+        reason: document.getElementById('reason').value,
+        note: document.getElementById('note').value
+      });
+      toast('Kayıt kaydedildi!', 'ok');
+      document.getElementById('delBtn').style.display = 'inline-flex';
+      renderCal();
+      updateSummary();
+    }
+
+    function delSelected() {
+      confirmDelete('Bu günün kaydını silmek istiyor musunuz?', () => {
+        deleteWorkday(selectedDate);
+        toast('Silindi', 'ok');
+        selectedDate = null;
+        document.getElementById('formArea').style.display = 'none';
+        document.getElementById('selectedLabel').textContent = 'Bir gün seçin';
+        renderCal();
+        updateSummary();
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

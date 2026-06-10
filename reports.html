@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Raporlar – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1>Raporlar</h1>
+        <p>Aylık performans ve özel tarih aralığı raporları</p>
+      </div>
+      <div class="quick-bar no-print" style="margin:0">
+        <button class="btn btn-outline btn-sm" onclick="printPage()">🖨️ Yazdır</button>
+        <button class="btn btn-outline btn-sm" onclick="exportCSV('workdays')">📄 CSV Günler</button>
+        <button class="btn btn-outline btn-sm" onclick="exportCSV('finance')">📄 CSV Finans</button>
+      </div>
+    </div>
+
+    <div class="card no-print" style="margin-bottom:24px">
+      <h3 class="section-title">Özel Tarih Seçimi</h3>
+      <div class="grid-3" style="align-items:end">
+        <div class="form-group" style="margin:0"><label>Başlangıç</label><input type="date" id="startDate"></div>
+        <div class="form-group" style="margin:0"><label>Bitiş</label><input type="date" id="endDate"></div>
+        <button class="btn btn-primary" onclick="loadReport()">Raporu Getir</button>
+      </div>
+      <div class="quick-bar" style="margin-top:12px;margin-bottom:0">
+        <button class="quick-btn btn-sm" onclick="setRange('month')">Bu Ay</button>
+        <button class="quick-btn btn-sm" onclick="setRange('last30')">Son 30 Gün</button>
+        <button class="quick-btn btn-sm" onclick="setRange('year')">Bu Yıl</button>
+      </div>
+    </div>
+
+    <div class="grid-4" id="summary" style="margin-bottom:24px"></div>
+
+    <div class="card" id="reportDetail" style="margin-bottom:24px"></div>
+
+    <div class="card">
+      <h3 class="section-title">6 Aylık Trend</h3>
+      <div class="bar-chart" id="chart"></div>
+    </div>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('reports.html');
+
+    const now = new Date();
+    document.getElementById('startDate').value = dateKey(new Date(now.getFullYear(), now.getMonth(), 1));
+    document.getElementById('endDate').value = todayKey();
+
+    function setRange(type) {
+      const n = new Date();
+      if (type === 'month') {
+        document.getElementById('startDate').value = dateKey(new Date(n.getFullYear(), n.getMonth(), 1));
+        document.getElementById('endDate').value = todayKey();
+      } else if (type === 'last30') {
+        const d = new Date(); d.setDate(d.getDate() - 30);
+        document.getElementById('startDate').value = dateKey(d);
+        document.getElementById('endDate').value = todayKey();
+      } else {
+        document.getElementById('startDate').value = dateKey(new Date(n.getFullYear(), 0, 1));
+        document.getElementById('endDate').value = todayKey();
+      }
+      loadReport();
+    }
+
+    function loadReport() {
+      const start = parseKey(document.getElementById('startDate').value);
+      const end = parseKey(document.getElementById('endDate').value);
+      end.setHours(23, 59, 59);
+
+      let worked = 0, missed = 0, holiday = 0;
+      for (const [k, v] of Object.entries(getWorkdays())) {
+        const d = parseKey(k);
+        if (d >= start && d <= end) {
+          if (v.status === 'worked') worked++;
+          if (v.status === 'missed') missed++;
+          if (v.status === 'holiday') holiday++;
+        }
+      }
+
+      let totalExp = 0, totalSave = 0;
+      getFinance().forEach(f => {
+        const d = new Date(f.date);
+        if (d >= start && d <= end) {
+          if (f.type === 'expense') totalExp += f.amount;
+          else totalSave += f.amount;
+        }
+      });
+
+      const totalDays = worked + missed + holiday;
+      const attendRate = totalDays > 0 ? Math.round((worked / totalDays) * 100) : 0;
+
+      document.getElementById('summary').innerHTML = `
+        <div class="card stat-card"><div class="stat-value">${worked}</div><div class="stat-label">Çalışılan</div></div>
+        <div class="card stat-card"><div class="stat-value">${missed}</div><div class="stat-label">Kaçırılan</div></div>
+        <div class="card stat-card orange"><div class="stat-value">${formatMoney(totalExp)}</div><div class="stat-label">Harcama</div></div>
+        <div class="card stat-card"><div class="stat-value">${formatMoney(totalSave - totalExp)}</div><div class="stat-label">Net Birikim</div></div>`;
+
+      document.getElementById('reportDetail').innerHTML = `
+        <h3 class="section-title">Dönem Özeti (${formatDate(start)} – ${formatDate(end)})</h3>
+        <div class="grid-3">
+          <div class="salary-row"><span>Toplam Kayıt</span><strong>${totalDays} gün</strong></div>
+          <div class="salary-row"><span>Tatil Günleri</span><strong>${holiday}</strong></div>
+          <div class="salary-row"><span>Devam Oranı</span><strong>%${attendRate}</strong></div>
+        </div>
+        ${renderProgressBar(attendRate, 'Çalışma / Toplam Kayıt Oranı', attendRate >= 80 ? 'var(--success)' : 'var(--accent)')}`;
+    }
+
+    loadReport();
+    renderBarChart('chart', getMonthlyStats());
+  </script>
+</body>
+</html>

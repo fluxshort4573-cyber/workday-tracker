@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ayarlar – WorkDay Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="container">
+    <div class="page-header">
+      <h1>Ayarlar</h1>
+      <p>Profil, bütçe, yedekleme ve tema ayarları</p>
+    </div>
+
+    <form onsubmit="saveAll(event)">
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="section-title">Profil & Maaş</h3>
+          <div class="form-group"><label>Ad Soyad</label><input type="text" id="name"></div>
+          <div class="form-group"><label>Telefon</label><input type="tel" id="phone" placeholder="+90 5XX XXX XX XX"></div>
+          <div class="form-group"><label>Aylık Maaş (₺)</label><input type="number" id="salary" min="0"></div>
+          <div class="form-group"><label>Aylık Çalışma Günü Hedefi</label><input type="number" id="workDays" min="1" value="22"></div>
+          <div class="form-group"><label>Aylık Harcama Bütçesi (₺)</label><input type="number" id="budget" min="0" placeholder="0 = sınırsız"></div>
+          <div class="form-group"><label>Maaş Günü (Ayın kaçı)</label><input type="number" id="payday" min="1" max="31" value="1"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Bildirimler</h3>
+          <label class="toggle-row"><span>Çalışma günü hatırlatması</span><input type="checkbox" id="nWork"></label>
+          <label class="toggle-row"><span>Maaş hesaplama uyarısı</span><input type="checkbox" id="nSalary"></label>
+          <div class="form-group" style="margin-top:14px"><label>Hatırlatma Saati</label><input type="time" id="nTime"></div>
+
+          <h3 class="section-title" style="margin-top:24px">Tema</h3>
+          <div class="theme-btns">
+            <button type="button" id="btnLight" onclick="pickTheme('light')">☀️ Açık</button>
+            <button type="button" id="btnDark" onclick="pickTheme('dark')">🌙 Koyu</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:20px">
+        <button type="submit" class="btn btn-primary" style="padding:12px 32px">Ayarları Kaydet</button>
+      </div>
+    </form>
+
+    <div class="card" style="margin-top:24px">
+      <h3 class="section-title">Veri Yönetimi</h3>
+      <p style="color:var(--muted);margin-bottom:16px;font-size:13px">Verilerinizi yedekleyin veya başka bilgisayara taşıyın.</p>
+      <div class="quick-bar">
+        <button class="btn btn-primary" onclick="exportAllData()">💾 JSON Yedek İndir</button>
+        <label class="btn btn-outline" style="cursor:pointer">
+          📂 Yedek Yükle
+          <input type="file" accept=".json" style="display:none" onchange="importAllData(this.files[0]);this.value=''">
+        </label>
+        <button class="btn btn-outline" onclick="exportCSV('workdays')">📄 Günler CSV</button>
+        <button class="btn btn-outline" onclick="exportCSV('finance')">📄 Finans CSV</button>
+        <button class="btn btn-danger" onclick="clearAllData()">🗑️ Tüm Verileri Sil</button>
+      </div>
+    </div>
+  </div>
+  <div id="footer"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    initPage('settings.html');
+
+    let theme = 'light';
+    const user = getUser();
+    const s = getSettings();
+
+    document.getElementById('name').value = user.name || '';
+    document.getElementById('phone').value = s.phone || '';
+    document.getElementById('salary').value = s.monthlySalary || 0;
+    document.getElementById('workDays').value = s.workDaysPerMonth || 22;
+    document.getElementById('budget').value = s.monthlyBudget || 0;
+    document.getElementById('payday').value = s.paydayDay || 1;
+    document.getElementById('nWork').checked = s.notifications?.workdayReminder !== false;
+    document.getElementById('nSalary').checked = s.notifications?.salaryAlert !== false;
+    document.getElementById('nTime').value = s.notifications?.reminderTime || '09:00';
+    theme = s.theme || 'light';
+    updateThemeBtns();
+
+    function pickTheme(t) { theme = t; applyTheme(t); updateThemeBtns(); }
+    function updateThemeBtns() {
+      document.getElementById('btnLight').classList.toggle('active', theme === 'light');
+      document.getElementById('btnDark').classList.toggle('active', theme === 'dark');
+    }
+
+    function saveAll(e) {
+      e.preventDefault();
+      const name = document.getElementById('name').value.trim();
+      setUser({ ...user, name });
+      saveSettings({
+        phone: document.getElementById('phone').value,
+        monthlySalary: Number(document.getElementById('salary').value) || 0,
+        workDaysPerMonth: Number(document.getElementById('workDays').value) || 22,
+        monthlyBudget: Number(document.getElementById('budget').value) || 0,
+        paydayDay: Number(document.getElementById('payday').value) || 1,
+        theme,
+        notifications: {
+          workdayReminder: document.getElementById('nWork').checked,
+          salaryAlert: document.getElementById('nSalary').checked,
+          reminderTime: document.getElementById('nTime').value
+        }
+      });
+      toast('Ayarlar kaydedildi!', 'ok');
+    }
+  </script>
+</body>
+</html>
